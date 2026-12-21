@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Crush Delicious – versie 0.8</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#20113d;font-family:system-ui,Arial,sans-serif;color:white}
+#app{width:100%;max-width:520px;min-height:100svh;margin:0 auto;position:relative;overflow:hidden;background:#5ba9ff}
+.screen{display:none;min-height:100svh}.screen.active{display:flex}
+#map{position:relative;display:flex;flex-direction:column;width:100%;height:100svh;min-height:620px;max-height:none;background:#5ba9ff url('map.png') center top/100% 100% no-repeat}
+.topbar{display:none!important;justify-content:flex-end;align-items:center;gap:10px;padding:12px}
+.coins,.gear{background:linear-gradient(#54208d,#260d52);border:3px solid #ffc94a;border-radius:30px;padding:8px 15px;font-size:22px;font-weight:900;text-shadow:0 2px #32104b;box-shadow:0 4px 0 #17092d}
+.gear{border-color:#9eeaff;border-radius:50%;padding:9px 13px;background:linear-gradient(#31a9ff,#0752c7)}
+.map-title{display:none!important;margin:100px auto 0;background:#a74c13;border:5px solid #71300e;border-radius:18px;padding:10px 24px;text-align:center;font-size:clamp(22px,6vw,32px);font-weight:1000;text-shadow:0 3px #4d1d0b;box-shadow:0 6px #54230d}
+.map-title small{display:block;font-size:15px;letter-spacing:1px}
+.levels{position:absolute;inset:0;z-index:20;pointer-events:none;touch-action:manipulation}
+.level{pointer-events:auto;position:absolute;z-index:21;width:15%;aspect-ratio:1;touch-action:manipulation;border:3px solid #d9d9e8;border-radius:50%;background:linear-gradient(#a7a7b5,#555565 62%,#383849);box-shadow:0 5px 0 #252536,0 7px 9px #24133d99,inset 0 3px 4px #fff9;color:#fff;font-size:clamp(17px,5vw,25px);font-weight:1000;text-shadow:0 2px 3px #222;display:grid;place-items:center;cursor:pointer;padding:0}
+.level .lock{position:absolute;top:-18%;font-size:clamp(13px,3.8vw,19px);line-height:1;text-shadow:0 2px 2px #222}
+.level.unlocked{border:3px solid #ffdf68;background:linear-gradient(#ff75cb,#e50083 65%,#ad005d);box-shadow:0 5px 0 #8e004b,0 7px 10px #24133d99,inset 0 3px 5px #fff9}
+.level:active{filter:brightness(1.12)}
+#game{position:relative;z-index:30;background:radial-gradient(circle at top,#ffb5ec,#6c2caa 65%,#241044);flex-direction:column;align-items:center;padding:12px;gap:12px}
+.gamehead{width:100%;display:flex;justify-content:space-between;align-items:center}
+.pill{background:#35105f;border:3px solid #ffce4d;border-radius:22px;padding:8px 13px;font-weight:900}
+h1{font-size:26px;margin:6px;text-shadow:0 3px #4b176c}
+.goal{font-weight:900;background:#42146e;border-radius:16px;padding:9px 14px;border:2px solid #ffb6e8}
+#board{width:min(94vw,460px);aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);gap:4px;padding:7px;border-radius:20px;background:linear-gradient(#f9b9ff,#8535b5);border:4px solid #ffe4ff;box-shadow:0 8px 0 #48116c,0 12px 25px #160529}
+.cell{border:0;border-radius:12px;background:#ffffff30;display:grid;place-items:center;font-size:clamp(22px,7vw,39px);padding:0;cursor:pointer;box-shadow:inset 0 2px 3px #fff8}
+.cell.selected{outline:3px solid #fff34c;background:#fff7a866;transform:scale(.94)}
+.actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+button{font:inherit}.action{border:0;border-radius:20px;background:linear-gradient(#ffdc54,#ff9d16);color:#542000;font-weight:1000;padding:11px 18px;box-shadow:0 5px 0 #a64b08;cursor:pointer}
+.back{background:linear-gradient(#54c7ff,#0873dc);color:white;box-shadow:0 5px 0 #06458d}
+#message{min-height:24px;font-weight:800;text-align:center}
+@media(min-height:850px){.map-title{margin-top:130px}}
+</style></head>
+<body><main id="app">
+<section id="map" class="screen active">
+ <div class="topbar"><div class="coins">🪙 <span id="coinCount">150</span>　＋</div><button class="gear" aria-label="Instellingen">⚙️</button></div>
+ <div class="map-title"><small>DE SNOEPJESWERELD</small>Delicious Kingdom</div>
+ <div class="levels" id="levels"></div>
+</section>
+<section id="game" class="screen">
+ <div class="gamehead"><button class="action back" id="back">← Kaart</button><div class="pill">🪙 <span id="gameCoins">150</span></div></div>
+ <h1>🍭 Level 1 🍬</h1>
+ <div class="goal">Verzamel 20 rode snoepjes　❤️ <span id="score">0</span>/20</div>
+ <div class="pill">Zetten over: <span id="moves">25</span></div>
+ <div id="board" aria-label="Snoepjes speelbord"></div>
+ <div class="actions"><button class="action" id="shuffle">🔀 Schud bord</button><button class="action" id="hint">💡 Hint</button></div>
+ <div id="message">Wissel twee aangrenzende snoepjes om combinaties van 3 of meer te maken.</div>
+</section>
+</main>
+<script>
+const emojis=['🍓','🍋','🍇','🍊','🍏','🫐'];let grid=[],selected=null,moves=25,score=0,coins=Number(localStorage.getItem('crushDeliciousCoins')||150),levelDone=false;
+const $=id=>document.getElementById(id);
+function show(id){document.querySelectorAll('.screen').forEach(x=>x.classList.remove('active'));$(id).classList.add('active')}
+let unlockedLevel=Number(localStorage.getItem('crushDeliciousUnlocked')||1);
+let currentLevel=1;
+function makeMap(){
+ $('coinCount').textContent=coins;
+ const positions=[[31,88],[67,82],[34,75],[65,68],[34,61],[66,54],[34,47],[65,41],[43,36],[61,32]];
+ $('levels').innerHTML='';
+ positions.forEach(([x,y],i)=>{
+  const n=i+1,b=document.createElement('button');
+  b.className='level'+(n<=unlockedLevel?' unlocked':'');
+  b.style.left=x+'%';b.style.top=y+'%';b.style.transform='translate(-50%,-50%)';
+  b.innerHTML=n<=unlockedLevel?String(n):'<span class="lock">🔒</span>'+n;
+  b.setAttribute('aria-label',n<=unlockedLevel?'Speel level '+n:'Level '+n+' vergrendeld');
+  b.dataset.level=String(n);
+  $('levels').appendChild(b);
+ });
+}
+function randomCandy(){return Math.floor(Math.random()*6)}
+function initGrid(){grid=Array.from({length:8},()=>Array.from({length:8},randomCandy));for(let r=0;r<8;r++)for(let c=0;c<8;c++){while((c>=2&&grid[r][c]===grid[r][c-1]&&grid[r][c]===grid[r][c-2])||(r>=2&&grid[r][c]===grid[r-1][c]&&grid[r][c]===grid[r-2][c]))grid[r][c]=randomCandy()}}
+function draw(){let board=$('board');board.innerHTML='';for(let r=0;r<8;r++)for(let c=0;c<8;c++){let b=document.createElement('button');b.className='cell'+(selected&&selected[0]===r&&selected[1]===c?' selected':'');b.textContent=emojis[grid[r][c]];b.onclick=()=>tap(r,c);board.appendChild(b)}$('score').textContent=score;$('moves').textContent=moves;$('gameCoins').textContent=coins}
+function matches(){let found=new Set();for(let r=0;r<8;r++)for(let c=0;c<8;c++){let v=grid[r][c];if(c<6&&v===grid[r][c+1]&&v===grid[r][c+2]){let k=c;while(k<8&&grid[r][k]===v)found.add(r+','+k++);}if(r<6&&v===grid[r+1][c]&&v===grid[r+2][c]){let k=r;while(k<8&&grid[k][c]===v)found.add(k+++','+c)}}return [...found].map(x=>x.split(',').map(Number))}
+function resolve(){let m=matches();if(!m.length)return false;let red=0;m.forEach(([r,c])=>{if(grid[r][c]===0)red++});score+=red; m.forEach(([r,c])=>grid[r][c]=-1);for(let c=0;c<8;c++){let vals=[];for(let r=7;r>=0;r--)if(grid[r][c]!==-1)vals.push(grid[r][c]);while(vals.length<8)vals.push(randomCandy());for(let r=7,i=0;r>=0;r--,i++)grid[r][c]=vals[i]}return true}
+function tap(r,c){if(levelDone||moves<=0)return;if(!selected){selected=[r,c];draw();return}let [a,b]=selected;selected=null;if(Math.abs(a-r)+Math.abs(b-c)!==1){selected=[r,c];draw();return}let t=grid[a][b];grid[a][b]=grid[r][c];grid[r][c]=t;if(!matches().length){t=grid[a][b];grid[a][b]=grid[r][c];grid[r][c]=t;$('message').textContent='Geen combinatie. Probeer een andere zet!';draw();return}moves--;while(resolve()){};if(score>=20){levelDone=true;coins+=10;localStorage.setItem('crushDeliciousCoins',String(coins));unlockedLevel=Math.max(unlockedLevel,Math.min(10,currentLevel+1));localStorage.setItem('crushDeliciousUnlocked',String(unlockedLevel));makeMap();$('message').textContent='🎉 Geweldig! Level gehaald en 10 munten verdiend!';$('coinCount').textContent=coins}else if(moves===0){$('message').textContent='Bijna! Probeer het level opnieuw.'}else{$('message').textContent='Lekker bezig! Maak nog meer rode combinaties.'}draw()}
+function startGame(level=1){currentLevel=level;moves=25;score=0;levelDone=false;initGrid();while(matches().length)resolve();document.querySelector('#game h1').textContent='🍭 Level '+currentLevel+' 🍬';$('message').textContent='Wissel twee aangrenzende snoepjes om combinaties van 3 of meer te maken.';draw();show('game')}
+$('back').onclick=()=>show('map');$('shuffle').onclick=()=>{initGrid();draw();$('message').textContent='Het bord is opnieuw geschud.'};$('hint').onclick=()=>{$('message').textContent='Tip: zoek twee dezelfde snoepjes naast elkaar met een derde er vlakbij.'};
+$('levels').addEventListener('click',event=>{
+ const button=event.target.closest('button[data-level]');
+ if(!button)return;
+ const n=Number(button.dataset.level);
+ if(n<=unlockedLevel){
+  try{startGame(n)}catch(error){$('message').textContent='Het level kon niet worden gestart. Herlaad de game.';console.error(error)}
+ }else{
+  alert('Speel eerst level '+(n-1)+' vrij!');
+ }
+});
+makeMap();
+</script></body></html>
